@@ -1,0 +1,63 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Waste Dataset Exploration</title>
+    <link rel="stylesheet" href="../static/style.css">
+</head>
+<body>
+
+<header>
+    <h1>Waste Dataset Exploration</h1>
+    <p>Explore the 12 categories in the Smart Waste AI dataset</p>
+</header>
+
+<main>
+    <section class="card">
+        <h2>Dataset Information</h2>
+        <p>Total Images: 15,515</p>
+        <p>Total Categories: 12</p>
+        <p>Dataset Type: Image Classification</p>
+    </section>
+
+    <section class="card">
+        <h2>Category Distribution</h2>
+        <img src="../static/charts/waste_distribution.png"
+             alt="Waste category distribution">
+    </section>
+<section class="card">
+    <h2>Model Training Performance</h2>
+
+    <h3>Training and Validation Accuracy</h3>
+    <img src="../outputs/accuracy.png" alt="Training accuracy graph">
+
+    <h3>Training and Validation Loss</h3>
+    <img src="../outputs/loss.png" alt="Training loss graph">
+</section>
+    <section class="card">
+        <h2>Waste Categories</h2>
+        <ul>
+            <li>Battery - 945 images</li>
+            <li>Biological - 985 images</li>
+            <li>Brown Glass - 607 images</li>
+            <li>Cardboard - 891 images</li>
+            <li>Clothes - 5,325 images</li>
+            <li>Green Glass - 629 images</li>
+            <li>Metal - 769 images</li>
+            <li>Paper - 1,050 images</li>
+            <li>Plastic - 865 images</li>
+            <li>Shoes - 1,977 images</li>
+            <li>Trash - 697 images</li>
+            <li>White Glass - 775 images</li>
+        </ul>
+    </section>
+
+    <footer>
+        Smart Waste AI | Dataset Exploration
+    </footer>
+</main>
+
+</body>
+</html>

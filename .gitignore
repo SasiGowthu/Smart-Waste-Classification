@@ -1,12 +1,48 @@
 
+# Virtual environment
 .venv/
+venv/
+
+# IDE configuration
 .idea/
+.vscode/
+
+# Python cache
 __pycache__/
 *.pyc
+*.pyo
 
+# Dataset
 data/garbage/*
 !data/garbage/.gitkeep
 
-outputs/*.png
-outputs/*.json
-git status --short
+# Model backups
+models/*_backup.pth
+models/*_94_55.pth
+models/*_96_07.pth
+models/checkpoints/*_backup.pth
+
+# Training resume checkpoints
+models/checkpoints/*_latest.pth
+models/checkpoints/*.tmp
+
+# Large model checkpoint
+models/checkpoints/convnext_tiny.pth
+
+# Backup scripts
+train_multi_backup.py
+
+# Temporary files
+*.tmp
+*.log
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Operating system files
+.DS_Store
+Thumbs.db
+# ANN test training results
+outputs/ann_test_backup/
