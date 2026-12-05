@@ -1,0 +1,52 @@
+[
+    {
+        "Model": "ANN",
+        "Accuracy": 96.35836287463745,
+        "Precision": 94.79509490592073,
+        "Recall": 94.9877424273773,
+        "F1-Score": 94.83922052732176,
+        "Inference Time (ms)": 8.511687463971876,
+        "Parameters": 2885900,
+        "Model Size (MiB)": 11.24599552154541
+    },
+    {
+        "Model": "CNN",
+        "Accuracy": 65.74282951981954,
+        "Precision": 61.227468650398464,
+        "Recall": 57.4356987738894,
+        "F1-Score": 57.11741669204057,
+        "Inference Time (ms)": 2.8827485337744183,
+        "Parameters": 392460,
+        "Model Size (MiB)": 1.5089654922485352
+    },
+    {
+        "Model": "ResNet18",
+        "Accuracy": 94.87592652271995,
+        "Precision": 92.88521382965162,
+        "Recall": 93.36100756807446,
+        "F1-Score": 93.02601198569647,
+        "Inference Time (ms)": 3.926642539380031,
+        "Parameters": 11182668,
+        "Model Size (MiB)": 42.73444652557373
+    },
+    {
+        "Model": "EfficientNet-B0",
+        "Accuracy": 95.35932968095392,
+        "Precision": 93.35941047292758,
+        "Recall": 94.14492776493576,
+        "F1-Score": 93.69584846531642,
+        "Inference Time (ms)": 12.029454334622656,
+        "Parameters": 4022920,
+        "Model Size (MiB)": 15.633940696716309
+    },
+    {
+        "Model": "ConvNeXt-Tiny",
+        "Accuracy": 96.26168224299066,
+        "Precision": 95.2122001530291,
+        "Recall": 94.67901161962551,
+        "F1-Score": 94.84767849029653,
+        "Inference Time (ms)": 9.048070480176714,
+        "Parameters": 27829356,
+        "Model Size (MiB)": 106.22558116912842
+    }
+]

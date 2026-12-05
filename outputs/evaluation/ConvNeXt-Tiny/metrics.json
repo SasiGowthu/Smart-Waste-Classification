@@ -1,0 +1,10 @@
+{
+    "Model": "ConvNeXt-Tiny",
+    "Accuracy": 96.26168224299066,
+    "Precision": 95.2122001530291,
+    "Recall": 94.67901161962551,
+    "F1-Score": 94.84767849029653,
+    "Inference Time (ms)": 9.048070480176714,
+    "Parameters": 27829356,
+    "Model Size (MiB)": 106.22558116912842
+}

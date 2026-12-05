@@ -4,3 +4,6 @@ streamlit
 pillow
 matplotlib
 numpy
+pandas
+scikit-learn
+seaborn

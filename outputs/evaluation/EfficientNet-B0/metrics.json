@@ -1,0 +1,10 @@
+{
+    "Model": "EfficientNet-B0",
+    "Accuracy": 95.35932968095392,
+    "Precision": 93.35941047292758,
+    "Recall": 94.14492776493576,
+    "F1-Score": 93.69584846531642,
+    "Inference Time (ms)": 12.029454334622656,
+    "Parameters": 4022920,
+    "Model Size (MiB)": 15.633940696716309
+}

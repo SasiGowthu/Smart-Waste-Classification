@@ -1,0 +1,10 @@
+{
+    "Model": "ResNet18",
+    "Accuracy": 94.87592652271995,
+    "Precision": 92.88521382965162,
+    "Recall": 93.36100756807446,
+    "F1-Score": 93.02601198569647,
+    "Inference Time (ms)": 3.926642539380031,
+    "Parameters": 11182668,
+    "Model Size (MiB)": 42.73444652557373
+}
