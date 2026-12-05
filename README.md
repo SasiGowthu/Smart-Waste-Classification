@@ -1,4 +1,3 @@
-
 # Smart Waste Classification
 
 An AI-powered waste classification system using Deep Learning, PyTorch, Transfer Learning, and Streamlit to classify waste into 12 categories and promote sustainable waste management.
@@ -7,13 +6,14 @@ An AI-powered waste classification system using Deep Learning, PyTorch, Transfer
 
 - v1: MobileNetV2 + ANN and Streamlit deployment
 - v2: Five-model training framework
-- v3: Advanced model evaluation and performance comparison
+- v3: Advanced model evaluation and performance comparison (released)
+- v4: Multi-model Streamlit integration (implemented and locally tested; release pending)
 
 ## Live Application
 
 [Launch Smart Waste Classification](https://smart-waste-classification-phsdnkhb57ugb8x2lepbt2.streamlit.app/)
 
-The currently deployed Streamlit application uses MobileNetV2 with an ANN classification head.
+The previously verified cloud deployment uses MobileNetV2 with an ANN classification head. The v4 application supports all five trained models locally. Cloud deployment and automatic remote checkpoint downloading still require verification.
 
 ## 1. Project Objectives
 
@@ -272,6 +272,7 @@ Smart_Waste_Classification/
 |   `-- Waste_Explore.html
 |
 |-- app.py
+|-- model_loader.py
 |-- load_data.py
 |-- train.py
 |-- train_multi.py
@@ -349,7 +350,15 @@ The repository includes the following trained inference checkpoints:
 
 The ConvNeXt-Tiny checkpoint exceeds GitHub's regular 100 MiB file limit and is distributed as a GitHub Release asset.
 
-Download it from:
+The v4 Streamlit application automatically downloads the checkpoint when ConvNeXt-Tiny is selected for classification and the local checkpoint is missing. Downloads are saved through a temporary file and checked for the expected file size (111,385,595 bytes) and SHA256 hash before being installed. Existing local checkpoints are reused.
+
+Expected SHA256:
+
+```text
+2103945c7a0f46da03d62e84de977e8697d56e2b7784ca15f0ea6525ddae548a
+```
+
+For offline use or standalone evaluation, download it manually from:
 
 [ConvNeXt-Tiny Checkpoint - v2 Release](https://github.com/SasiGowthu/Smart-Waste-Classification/releases/download/v2/convnext_tiny.pth)
 
@@ -471,12 +480,25 @@ http://localhost:8501
 - Top-three predictions
 - Prediction confidence
 - Waste disposal recommendations
-- Classification history
+- Model-specific classification history and CSV export
+- Selection of any of the five trained models
+- Selected-model validation accuracy, parameter count and checkpoint size
+- Model name displayed in classification results
+- Interactive About Model page with architecture details and evaluation metrics
 - Analytics dashboard
 - Recycling guide
 - Project information
 
-The current application uses MobileNetV2 + ANN. Multi-model selection is planned for v4.
+MobileNetV2 + ANN remains the default model. Models are loaded on demand, using CUDA when available and CPU otherwise. Prediction history is stored in the current Streamlit session. No retraining or dataset download is required for inference with the saved checkpoints.
+
+### Local Verification
+
+```powershell
+python -m py_compile app.py model_loader.py
+python model_loader.py
+```
+
+All five checkpoints successfully loaded and completed a forward pass on CUDA, with input size 224 x 224 and output shape `[1, 12]`. All five models also generated predictions through the local Streamlit interface. The local ConvNeXt checkpoint SHA256 check passed. These smoke tests verify execution, not classification accuracy on an independent test set. Remote downloading and cloud runtime compatibility remain to be verified.
 
 ## 14. Troubleshooting
 
@@ -487,7 +509,8 @@ The current application uses MobileNetV2 + ANN. Multi-model selection is planned
 | No images found | Check the class folder structure |
 | CUDA unavailable | Verify NVIDIA drivers and CUDA-compatible PyTorch |
 | CUDA out of memory | Reduce training batch size |
-| ConvNeXt checkpoint missing | Download the v2 release asset |
+| ConvNeXt checkpoint missing | Classify with ConvNeXt to trigger automatic download, or manually download the v2 release asset |
+| ConvNeXt download verification fails | Check the network connection and verify the release asset against the expected size and SHA256 |
 | Existing checkpoint detected | Back up and move existing checkpoints before fresh training |
 | Pretrained weights fail to download | Check the internet connection |
 | Resume checkpoint missing | Start fresh training or restore a compatible latest checkpoint |
@@ -502,6 +525,7 @@ The current application uses MobileNetV2 + ANN. Multi-model selection is planned
 - Inference timings depend on hardware, batch size, and runtime conditions.
 - The ANN model is a hybrid MobileNetV2 + MLP architecture, not a standalone fully connected neural network.
 - Prediction confidence does not guarantee correctness.
+- Unrelated images may receive incorrect waste labels because the classifier predicts among its 12 supported categories.
 
 Future evaluation should include duplicate removal, an independent test dataset, and real-world waste images.
 
@@ -511,8 +535,8 @@ Future evaluation should include duplicate removal, an independent test dataset,
 |---|---|---|
 | v1 | MobileNetV2 + ANN and Streamlit deployment | Released |
 | v2 | Five-model training framework | Released |
-| v3 | Advanced model evaluation and comparison | Implemented |
-| v4 | Multi-model Streamlit integration | Planned |
+| v3 | Advanced model evaluation and comparison | Released |
+| v4 | Multi-model Streamlit integration | Implemented and locally tested; release pending |
 | v5 | FastAPI backend | Planned |
 | v6 | React + TypeScript frontend | Planned |
 | v7 | Full-stack integration | Planned |
@@ -522,10 +546,11 @@ Future evaluation should include duplicate removal, an independent test dataset,
 
 - [v1 - ANN and Streamlit](https://github.com/SasiGowthu/Smart-Waste-Classification/releases/tag/v1)
 - [v2 - Five-Model Training Framework](https://github.com/SasiGowthu/Smart-Waste-Classification/releases/tag/v2)
+- [v3 - Advanced Model Evaluation](https://github.com/SasiGowthu/Smart-Waste-Classification/releases/tag/v3)
 
 ## 17. Future Enhancements
 
-- Multi-model selection in the web application
+- Advanced side-by-side model comparison in the web application
 - Improved custom CNN architecture
 - FastAPI REST API
 - React, TypeScript, Vite, and Tailwind CSS frontend

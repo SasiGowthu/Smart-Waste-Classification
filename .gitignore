@@ -46,3 +46,5 @@ train_multi_backup.py
 Thumbs.db
 # ANN test training results
 outputs/ann_test_backup/
+# Streamlit application backup
+app_v3_backup.py

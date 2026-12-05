@@ -1,5 +1,4 @@
 
-from pathlib import Path
 from datetime import datetime
 from collections import Counter
 import csv
@@ -7,9 +6,19 @@ import io
 
 import streamlit as st
 import torch
-import torch.nn as nn
 from PIL import Image
-from torchvision import models, transforms
+
+from model_loader import (
+    DEVICE,
+    DEFAULT_MODEL,
+    CLASS_NAMES,
+    MODEL_INFO,
+    load_classifier,
+    get_model_names,
+    get_model_info
+)
+
+
 
 
 # ==========================================
@@ -22,9 +31,6 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded"
 )
-
-MODEL_PATH = Path("models/waste_classifier.pth")
-DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 
 # ==========================================
@@ -105,56 +111,6 @@ div[data-testid="stMetricValue"] {
 """, unsafe_allow_html=True)
 
 
-# ==========================================
-# MODEL LOADING
-# ==========================================
-
-@st.cache_resource
-def load_classifier():
-    if not MODEL_PATH.exists():
-        return None, None, None, None
-
-    checkpoint = torch.load(MODEL_PATH, map_location=DEVICE)
-
-    class_names = checkpoint["class_names"]
-    image_size = checkpoint.get("image_size", 224)
-
-    model = models.mobilenet_v2(weights=None)
-
-    # Match the architecture used during training.
-    # New checkpoints use MobileNetV2 + MLP (ANN).
-    model_type = checkpoint.get("model_type", "mobilenetv2")
-    if model_type == "mobilenetv2_mlp_ann":
-        hidden_units = checkpoint.get("hidden_units", 512)
-        dropout = checkpoint.get("dropout", 0.30)
-        model.classifier = nn.Sequential(
-            nn.Dropout(p=dropout),
-            nn.Linear(model.last_channel, hidden_units),
-            nn.ReLU(inplace=True),
-            nn.Dropout(p=dropout),
-            nn.Linear(hidden_units, len(class_names))
-        )
-    else:
-        # Backward compatibility with the original MobileNetV2 checkpoint.
-        model.classifier[1] = nn.Linear(
-            model.last_channel,
-            len(class_names)
-        )
-
-    model.load_state_dict(checkpoint["model_state_dict"])
-    model.to(DEVICE)
-    model.eval()
-
-    preprocess = transforms.Compose([
-        transforms.Resize((image_size, image_size)),
-        transforms.ToTensor(),
-        transforms.Normalize(
-            [0.485, 0.456, 0.406],
-            [0.229, 0.224, 0.225]
-        )
-    ])
-
-    return model, class_names, preprocess, image_size
 
 
 # ==========================================
@@ -248,15 +204,14 @@ if "last_result" not in st.session_state:
 
 
 # ==========================================
-# LOAD MODEL
+# MODEL CONFIGURATION
 # ==========================================
 
-model, class_names, preprocess, image_size = load_classifier()
+class_names = CLASS_NAMES
+image_size = 224
 
-if model is None:
-    st.error("Trained model not found.")
-    st.info("Expected file: models/waste_classifier.pth")
-    st.stop()
+if "selected_model" not in st.session_state:
+    st.session_state.selected_model = DEFAULT_MODEL
 
 
 # ==========================================
@@ -391,6 +346,36 @@ elif page == "Classify Waste":
     st.title("🔍 Waste Classification")
     st.write("Upload an image or use your camera to identify waste.")
 
+    selected_model = st.selectbox(
+        "Select Classification Model",
+        options=get_model_names(),
+        key="selected_model"
+    )
+
+    selected_info = get_model_info(selected_model)
+
+    m1, m2, m3 = st.columns(3)
+
+    m1.metric(
+        "Validation Accuracy",
+        f'{selected_info["accuracy"]:.2f}%'
+    )
+
+    m2.metric(
+        "Model Parameters",
+        f'{selected_info["parameters"]:,}'
+    )
+
+    m3.metric(
+        "Model Size",
+        f'{selected_info["size"]:.2f} MiB'
+    )
+
+    st.caption(selected_info["description"])
+
+    st.divider()
+
+
     upload_col, camera_col = st.columns(2)
 
     with upload_col:
@@ -408,6 +393,16 @@ elif page == "Classify Waste":
 
         try:
             image = Image.open(source).convert("RGB")
+            import hashlib
+
+            prediction_key = (
+                selected_model,
+                hashlib.sha256(source.getvalue()).hexdigest()
+            )
+
+            if st.session_state.get("prediction_key") != prediction_key:
+                st.session_state.last_result = None
+                st.session_state.prediction_key = prediction_key
 
             left, right = st.columns([1, 1])
 
@@ -426,7 +421,15 @@ elif page == "Classify Waste":
 
                     with st.spinner("Analysing image..."):
 
-                        input_tensor = preprocess(image).unsqueeze(0).to(DEVICE)
+
+                        model, class_names, preprocess, image_size = (
+                            load_classifier(selected_model)
+                        )
+
+                        input_tensor = preprocess(
+                            image
+                        ).unsqueeze(0).to(DEVICE)
+
 
                         with torch.inference_mode():
                             logits = model(input_tensor)
@@ -454,6 +457,7 @@ elif page == "Classify Waste":
                         )
 
                         result = {
+                            "model": selected_model,
                             "category": best["category"],
                             "confidence": best["confidence"],
                             "predictions": predictions,
@@ -473,6 +477,16 @@ elif page == "Classify Waste":
 
                 st.divider()
                 st.markdown("## 🎯 Classification Results")
+
+                used_model = result.get("model", DEFAULT_MODEL)
+
+                st.info(f"Classification Model: {used_model}")
+
+                st.caption(
+                    f"Model Validation Accuracy: "
+                    f"{MODEL_INFO[used_model]['accuracy']:.2f}%"
+                )
+
 
                 r1, r2 = st.columns(2)
 
@@ -581,6 +595,9 @@ elif page == "Prediction History":
                 f'{item["confidence"]:.2f}%'
             ):
                 st.write(f'**Time:** {item["time"]}')
+                st.write(
+                    f'**Model:** {item.get("model", DEFAULT_MODEL)}'
+                )
                 st.write(f'**Category:** {display_name(item["category"])}')
                 st.write(f'**Confidence:** {item["confidence"]:.2f}%')
                 st.write(f'**Advice:** {item["advice"]}')
@@ -590,6 +607,7 @@ elif page == "Prediction History":
 
         writer.writerow([
             "Time",
+            "Model",
             "Category",
             "Confidence",
             "Disposal Recommendation"
@@ -598,6 +616,7 @@ elif page == "Prediction History":
         for item in history:
             writer.writerow([
                 item["time"],
+                item.get("model", DEFAULT_MODEL),
                 item["category"],
                 item["confidence"],
                 item["advice"]
@@ -641,83 +660,223 @@ elif page == "Recycling Guide":
 
 elif page == "About Model":
 
-    st.title("🧠 About the AI Model")
+    st.title("🧠 About the AI Models")
+
+    st.write(
+        "Smart Waste AI is an educational deep learning "
+        "project that classifies waste into 12 categories "
+        "using five neural network architectures."
+    )
+
+    st.markdown("## Supported AI Models")
+
+    about_model = st.selectbox(
+        "Explore Model Architecture",
+        options=get_model_names(),
+        key="about_model"
+    )
+
+    info = get_model_info(about_model)
+
+    st.markdown(f"### {about_model}")
+    st.write(info["description"])
+
+    c1, c2, c3, c4 = st.columns(4)
+
+    c1.metric("Accuracy", f'{info["accuracy"]:.2f}%')
+    c2.metric("Precision", f'{info["precision"]:.2f}%')
+    c3.metric("Recall", f'{info["recall"]:.2f}%')
+    c4.metric("F1-Score", f'{info["f1_score"]:.2f}%')
+
+    c5, c6, c7 = st.columns(3)
+
+    c5.metric("Parameters", f'{info["parameters"]:,}')
+    c6.metric("Model Size", f'{info["size"]:.2f} MiB')
+    c7.metric(
+        "GPU Inference Benchmark",
+        f'{info["inference_time"]:.3f} ms'
+    )
+
+    st.caption(
+        "Metrics are based on validation results. "
+        "Precision, recall and F1-score use macro averaging. "
+        "Inference time was measured on NVIDIA GTX 1650 "
+        "at batch size 2."
+    )
+
+    st.divider()
+
+    st.markdown("## Model Architecture")
+
+    architectures = {
+        "MobileNetV2 + ANN": """
+        - Pretrained MobileNetV2 feature extractor
+        - Inverted residual blocks
+        - Depthwise separable convolutions
+        - Fully connected layer: 1280 to 512 neurons
+        - ReLU activation
+        - Dropout regularization: 0.30
+        - Output layer: 512 to 12 classes
+        """,
+
+        "CNN": """
+        - Custom convolutional neural network
+        - Four convolutional stages
+        - Feature channels: 32, 64, 128 and 256
+        - Batch normalization
+        - ReLU activation
+        - Max pooling and adaptive average pooling
+        - Dropout regularization
+        - Fully connected output layer
+        """,
+
+        "ResNet18": """
+        - Pretrained residual neural network
+        - 18-layer architecture
+        - Residual connections
+        - Batch normalization
+        - Global average pooling
+        - Modified fully connected classification layer
+        - 12 output classes
+        """,
+
+        "EfficientNet-B0": """
+        - Pretrained EfficientNet architecture
+        - Mobile inverted bottleneck convolution blocks
+        - Squeeze-and-excitation mechanism
+        - Efficient feature extraction
+        - Global average pooling
+        - Modified classification layer
+        - 12 output classes
+        """,
+
+        "ConvNeXt-Tiny": """
+        - Modern convolutional neural network
+        - Pretrained feature extractor
+        - Large-kernel depthwise convolutions
+        - Layer normalization
+        - GELU activation
+        - Modified classification layer
+        - 12 output classes
+        """
+    }
+
+    st.markdown(architectures[about_model])
+
+    st.divider()
+
+    st.markdown("## Model Performance Comparison")
+
+    comparison_data = []
+
+    for name, details in MODEL_INFO.items():
+
+        comparison_data.append({
+            "Model": name,
+            "Accuracy (%)": details["accuracy"],
+            "Precision (%)": details["precision"],
+            "Recall (%)": details["recall"],
+            "F1-Score (%)": details["f1_score"]
+        })
+
+    st.dataframe(
+        comparison_data,
+        use_container_width=True,
+        hide_index=True
+    )
+
+    st.success(
+        "Recommended Default Model: MobileNetV2 + ANN"
+    )
+
+    st.write(
+        "MobileNetV2 + ANN provides the highest measured "
+        "validation accuracy with a relatively small "
+        "checkpoint size."
+    )
+
+    st.divider()
+
+    st.markdown("## Dataset and Training Details")
+
+    d1, d2, d3 = st.columns(3)
+
+    d1.metric("Total Images", "15,515")
+    d2.metric("Training Images", "12,412")
+    d3.metric("Validation Images", "3,103")
 
     st.markdown("""
-    Smart Waste AI is an educational deep learning project
-    that classifies waste images into 12 categories.
-
-    ### Model Architecture
-
-    **MobileNetV2 + MLP (ANN)**
-
-    MobileNetV2 extracts visual features from the waste image.
-    A Multi-Layer Perceptron (MLP), which is a type of Artificial
-    Neural Network (ANN), processes those features and predicts
-    one of the 12 waste categories.
-
-    ### Architecture
-
-    - MobileNetV2 feature extractor
-    - Fully connected layer: 1280 → 512 neurons
-    - ReLU activation
-    - Dropout regularization (0.30)
-    - Output layer: 512 → 12 classes
-
-    ### Training Details
-
     | Parameter | Value |
     |---|---|
-    | Architecture | MobileNetV2 + MLP (ANN) |
-    | MLP hidden units | 512 |
-    | Dropout | 0.30 |
-    | Image size | 224 × 224 |
-    | Training epochs | 5 |
-    | Training images | 12,412 |
-    | Validation images | 3,103 |
-    | Best validation accuracy | 96.36% |
-    | Hardware used | NVIDIA GTX 1650 |
+    | Dataset | Garbage Classification |
+    | Waste categories | 12 |
+    | Input image size | 224 x 224 |
+    | Training split | 80% |
+    | Validation split | 20% |
+    | Training epochs | 5 per model |
+    | Training hardware | NVIDIA GTX 1650 |
+    | GPU memory | 4 GB |
     | Framework | PyTorch |
+    | Evaluation batch size | 2 |
+    """)
 
-    ### Supported Categories
+    st.markdown("## Supported Waste Categories")
 
-    - Battery
-    - Biological
-    - Brown Glass
-    - Cardboard
-    - Clothes
-    - Green Glass
-    - Metal
-    - Paper
-    - Plastic
-    - Shoes
-    - Trash
-    - White Glass
+    cols = st.columns(4)
 
-    ### Dataset
+    for i, category in enumerate(CLASS_NAMES):
 
-    Garbage Classification dataset.
+        with cols[i % 4]:
+            st.markdown(f"**♻️ {display_name(category)}**")
 
-    ### Technology Stack
+    st.divider()
 
+    st.markdown("## Technology Stack")
+
+    st.markdown("""
     - Python
     - PyTorch
     - Torchvision
     - Streamlit
     - Pillow
-
-    ### Project Objective
-
-    To demonstrate how deep learning can support waste
-    identification and encourage responsible waste segregation.
-
-    ### Disclaimer
-
-    This is an academic prototype. Model predictions can be
-    incorrect. Always follow local municipal disposal rules.
+    - NumPy
+    - Pandas
+    - Scikit-learn
+    - Matplotlib
+    - Seaborn
+    - Git and GitHub
     """)
 
+    st.markdown("## Project Objective")
+
+    st.write(
+        "To demonstrate how artificial intelligence and "
+        "deep learning can support automated waste "
+        "identification, responsible waste segregation "
+        "and sustainable waste management."
+    )
+
+    st.markdown("## Evaluation Limitations")
+
+    st.markdown("""
+    - Results represent validation performance, not
+      independent test-set performance.
+    - Dataset classes are imbalanced.
+    - Unrelated images may receive incorrect waste labels.
+    - Prediction confidence does not guarantee correctness.
+    - Inference speed depends on hardware and batch size.
+    """)
+
+    st.markdown("## Project Repository")
+
+    st.markdown(
+        "[View GitHub Repository]"
+        "(https://github.com/SasiGowthu/"
+        "Smart-Waste-Classification)"
+    )
+
     st.info(
-        f"Model: MobileNetV2 + MLP (ANN) | "
-        f"Device: {DEVICE} | Input image size: {image_size} × {image_size}"
+        f"Supported Models: {len(MODEL_INFO)} | "
+        f"Current Device: {DEVICE} | "
+        f"Input Image Size: 224 x 224"
     )
